@@ -1,40 +1,38 @@
-# Generate answers using an LLM
+import os
 
+from openai import OpenAI
 from dotenv import load_dotenv
 
 load_dotenv()
 
-client = OpenAI(api_key = os.getenv("OPENAI_API_KEY"))
+client = OpenAI(
+    api_key=os.getenv("OPENAI_API_KEY")
+)
 
 MODEL = os.getenv("OPENAI_MODEL")
 
-def generate_answer(question, context):
-    prompt = f"""
-    You are an AI research assistant.
-    Answer the user's question using only
-    the provided context.
-    If the answer is not available in the
-    context, clearly say that you don't
-    have enough information.
 
-    Context:
-    {context}
+def generate_answer(question: str, context: str):
 
-    Question:
-    {question}
+    response = client.responses.create(
+        model=MODEL,
+        instructions="""
+        You are ResearchMate AI, an intelligent research assistant.
 
-    Provide a clear and structured answer.
-    """
+        Answer questions using the provided document context.
 
-    response = client.chat.completions.create(
-        model = MODEL,
-        messages = [
-            {
-                "role": "user",
-                "context": prompt
-            }
-        ],
-        temperature = 0.2
+        If the answer is not available in the context,
+        clearly state that you do not have enough information.
+
+        Do not invent facts or references.
+        """,
+        input=f"""
+        Context:
+        {context}
+
+        Question:
+        {question}
+        """
     )
 
-    return response.choices[0].messages.content
+    return response.output_text

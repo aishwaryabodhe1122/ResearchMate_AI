@@ -11,3 +11,6 @@ data/chroma_db/
 
 # IDE
 .vscode/
+
+# Python test cache
+.pytest_cache/
