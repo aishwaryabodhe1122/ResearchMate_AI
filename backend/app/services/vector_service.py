@@ -1,8 +1,13 @@
 # Store embeddings in ChromaDB
-
+from pathlib import Path
 import chromadb
 
-client = chromadb.PersistentClient(path = "./data/chroma_db")
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+CHROMA_DB_PATH = BACKEND_DIR / "data" / "chroma_db"
+
+client = chromadb.PersistentClient(
+    path=str(CHROMA_DB_PATH)
+)
 
 collection = client.get_or_create_collection(
     name = "research_documents",
@@ -41,17 +46,61 @@ def store_chunks(
     return len(ids)
 
 
+
 def search_chunks(
-    query_embedding: list[float],
-    top_k: int = 5
-):
-    results = collection.query(
-        query_embeddings=[query_embedding],
-        n_results=min(top_k, collection.count()),
-        include=["documents", "metadatas", "distances"]
+    query_embedding: list[float], 
+    top_k: int = 10,
+    source: str | None = None
+    ):
+    total_chunks = collection.count()
+
+    if total_chunks == 0:
+        return {
+            "documents": [[]],
+            "metadatas": [[]],
+            "distances": [[]]
+        }
+
+    query_args = {
+        "query_embeddings": [query_embedding],
+        "n_results": min(top_k, total_chunks),
+        "include": ["documents", "metadatas", "distances"]
+    }
+
+    if source:
+        query_args["where"] = {"source": source}
+
+    return collection.query(**query_args)
+
+
+def get_document_sources() -> list[str]:
+    results = collection.get(include=["metadatas"])
+
+    sources = {
+        metadata["source"]
+        for metadata in results["metadatas"]
+        if metadata and metadata.get("source")
+    }
+
+    return sorted(sources)
+
+
+def get_document_chunks(
+    source: str,
+    limit: int = 5
+) -> list[str]:
+    """
+    Get representative text chunks from a specific document.
+    """
+
+    results = collection.get(
+        where={"source": source},
+        limit=limit,
+        include=["documents"]
     )
 
-    return results
+    return results.get("documents") or []
+
 
 # Method  ->	Purpose
 # PersistentClient() -> Stores database data on disk

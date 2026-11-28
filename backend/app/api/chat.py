@@ -6,38 +6,39 @@
 # 5. Call the LLM.
 # 6. Return the answer and source references.
 
-from fastapi import APIRouter
-from pydantic import BaseModel
-from app.services.embedding_service import(generate_embeddings)
-from app.services.vector_service import(search_chunks, build_context)
-from app.services.llm_service import(generate_answer)
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from app.services.rag_service import answer_question
 
 router = APIRouter()
 
+
 class ChatRequest(BaseModel):
-    question: str
+    question: str = Field(
+        ...,
+        min_length=1,
+        description="Question about the uploaded documents"
+    )
+
 
 @router.post("/chat")
 def chat(request: ChatRequest):
-    question = request.question
+    question = request.question.strip()
 
-    # 1. Generate question embedding
-    query_embedding = generate_embeddings([question])[0]
+    if not question:
+        raise HTTPException(
+            status_code=400,
+            detail="Question cannot be empty"
+        )
 
-    # 2. Retrieve relevant chunks
-    results = search_chunks(query_embedding)
+    try:
+        result = answer_question(question)
+        return result
 
-    # 3. Build context
-    context = build_context(results)
-
-    # 4. Generate answer
-    answer = generate_answer(
-        question,
-        context
-    )
-
-    # 5. Return response
-    return {
-        "answer": answer,
-        "sources": results["metadatas"][0]
-    }
+    except Exception as error:
+        # Log the actual exception in production.
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to process your question"
+        ) from error
