@@ -101,6 +101,43 @@ def get_document_chunks(
 
     return results.get("documents") or []
 
+def get_document_stats() -> list[dict]:
+    results = collection.get(include=["metadatas"])
+
+    document_stats = {}
+
+    for metadata in results["metadatas"]:
+        if not metadata:
+            continue
+
+        source = metadata.get("source")
+        page = metadata.get("page")
+
+        if not source:
+            continue
+
+        if source not in document_stats:
+            document_stats[source] = {
+                "filename": source,
+                "total_chunks": 0,
+                "pages": set()
+            }
+
+        document_stats[source]["total_chunks"] += 1
+
+        if page is not None:
+            document_stats[source]["pages"].add(page)
+
+    documents = []
+
+    for stats in document_stats.values():
+        documents.append({
+            "filename": stats["filename"],
+            "total_pages": len(stats["pages"]),
+            "total_chunks": stats["total_chunks"]
+        })
+
+    return sorted(documents, key=lambda document: document["filename"])
 
 # Method  ->	Purpose
 # PersistentClient() -> Stores database data on disk
