@@ -5,9 +5,16 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-client = OpenAI(
-    api_key=os.getenv("OPENAI_API_KEY")
-)
+def get_openai_client():
+    api_key = os.getenv("OPENAI_API_KEY")
+
+    if not api_key:
+        raise RuntimeError(
+            "OPENAI_API_KEY is not configured. "
+            "Please add it to your backend .env file."
+        )
+
+    return OpenAI(api_key=api_key)
 
 MODEL = os.getenv("OPENAI_MODEL")
 
@@ -25,7 +32,7 @@ def generate_answer(question: str, context: str) -> str:
             "in the uploaded documents to answer this question."
         )
 
-    response = client.responses.create(
+    response = get_openai_client().responses.create(
         model=MODEL,
         instructions="""
 You are ResearchMate AI, a research document assistant.
@@ -95,7 +102,7 @@ def expand_query_for_document(
         document_chunks[:5]
     )
 
-    response = client.responses.create(
+    response = get_openai_client().responses.create(
         model=MODEL,
         instructions="""
 You are a search query optimization assistant.
