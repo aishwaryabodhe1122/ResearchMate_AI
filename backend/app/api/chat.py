@@ -21,6 +21,11 @@ class ChatRequest(BaseModel):
         description="Question about the uploaded documents"
     )
 
+    filename: str | None = Field(
+        default=None,
+        description="Optional document filename to restrict retrieval"
+    )
+
 
 @router.post("/chat")
 def chat(request: ChatRequest):
@@ -33,11 +38,19 @@ def chat(request: ChatRequest):
         )
 
     try:
-        result = answer_question(question)
+        result = answer_question(
+            question=question,
+            filename=request.filename
+        )
         return result
 
+    except ValueError as error:
+        raise HTTPException(
+            status_code=404,
+            detail=str(error)
+        ) from error
+
     except Exception as error:
-        # Log the actual exception in production.
         raise HTTPException(
             status_code=500,
             detail="Unable to process your question"

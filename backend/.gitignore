@@ -1,16 +1,16 @@
-# Python
-__pycache__/
-*.pyc
+# Python environment
 venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
 
 # Environment variables
 .env
+.env.*
+!.env.example
 
-# Vector database
-data/chroma_db/
+# Uploaded documents
+data/*.pdf
 
-# IDE
-.vscode/
-
-# Python test cache
-.pytest_cache/
+# ChromaDB
+data/chroma_db*/

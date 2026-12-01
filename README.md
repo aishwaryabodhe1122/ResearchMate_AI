@@ -1,423 +1,301 @@
-# 🧠 ResearchMate AI
-### An Intelligent Research Assistant Powered by Retrieval-Augmented Generation
+# ResearchMate AI
 
-ResearchMate AI is an AI-powered document intelligence application that enables users to interact with research papers, technical documentation, and PDF documents through natural language conversations.
+**An AI-powered research assistant that lets you interact with research papers, PDFs, and technical documents using natural language.**
 
-Built using **Retrieval-Augmented Generation (RAG), Large Language Models (LLMs), vector embeddings, and semantic search**, the application retrieves relevant information from uploaded documents and generates context-aware responses with source references.
+ResearchMate AI is a Retrieval-Augmented Generation (RAG) application that enables users to upload PDF documents and ask questions about their content. It retrieves semantically relevant passages from uploaded documents and uses an LLM to generate context-grounded answers with source citations.
 
-The project focuses on building a complete, locally deployable Generative AI application while exploring modern AI engineering concepts and scalable application architecture.
+The application combines local document processing, semantic search, vector storage, and LLM-based answer generation to make information retrieval from lengthy documents more efficient.
 
----
+## Key Features
 
-## 🎯 Problem Statement
+- **PDF Upload:** Upload and manage multiple PDF documents.
+- **Document Processing:** Extract text from PDFs while preserving page-level information.
+- **Intelligent Chunking:** Split extracted text into overlapping chunks.
+- **Semantic Embeddings:** Generate vector embeddings locally using Sentence Transformers.
+- **Vector Search:** Store and retrieve document chunks using ChromaDB.
+- **RAG-based Question Answering:** Generate context-aware answers using the OpenAI API.
+- **Source Citations:** Display document names and page numbers alongside generated answers.
+- **Document-specific Search:** Search across all uploaded documents or restrict retrieval to a selected document.
+- **Duplicate Detection:** Use SHA-256 file hashing to prevent duplicate document uploads.
+- **Document Management:** View uploaded documents and delete documents along with their associated vector records.
+- **Out-of-scope Handling:** Abstain when relevant supporting document context cannot be retrieved.
 
-Researching information across multiple documents can be time-consuming. Traditional document search relies heavily on exact keywords and often requires users to manually navigate lengthy documents.
+## Architecture
 
-ResearchMate AI addresses this problem by providing an intelligent conversational interface that allows users to:
+```mermaid
+flowchart TD
+    A[User] --> B[Next.js Frontend]
+    B --> C[FastAPI Backend]
 
-- Upload multiple research papers and technical documents.
-- Ask questions using natural language.
-- Retrieve contextually relevant information.
-- Generate document-grounded answers.
-- Identify the original sources and page references.
-- Extract meaningful insights without manually reading entire documents.
+    C --> D[Document Ingestion API]
+    D --> E[PDF Extraction - PyMuPDF]
+    E --> F[Text Chunking]
+    F --> G[Embedding Generation]
+    G --> H[(ChromaDB)]
 
-Unlike conventional chatbots, ResearchMate AI uses Retrieval-Augmented Generation to ground responses in the content of uploaded documents.
-
----
-
-## ✨ Key Features
-
-### 📄 Intelligent Document Processing
-- Upload and process PDF documents.
-- Extract text and preserve document metadata.
-- Divide documents into context-aware chunks.
-- Support multiple document collections.
-
-### 🔍 Semantic Search
-- Generate vector embeddings from document content.
-- Perform similarity-based retrieval.
-- Retrieve relevant information based on contextual meaning rather than exact keyword matching.
-- Search across multiple uploaded documents.
-
-### 🤖 AI-Powered Question Answering
-- Ask questions about uploaded documents.
-- Generate context-aware responses using locally hosted LLMs.
-- Provide answers grounded in retrieved document content.
-- Reduce unsupported responses through context-based prompting.
-
-### 📚 Research and Document Intelligence
-- Generate concise document summaries.
-- Extract important findings and key concepts.
-- Compare information across documents.
-- Provide source references and page-level citations.
-
-### 💬 Conversational Interface
-- Interact with documents through a chat interface.
-- Ask contextual follow-up questions.
-- View relevant document references alongside generated answers.
-- Explore research content through natural language.
-
----
-
-## 🏗️ System Architecture
-
-ResearchMate AI follows a modular, service-oriented architecture that separates frontend interactions, backend processing, document ingestion, retrieval, and LLM inference.
-
-### High-Level Architecture
-
-```text
-                  USER
-                    |
-                    v
-          NEXT.JS FRONTEND
-                    |
-                    v
-            FASTAPI BACKEND
-                    |
-          +---------+---------+
-          |                   |
-          v                   v
-    DOCUMENT INGESTION    USER QUERY
-          |                   |
-          v                   v
-      PDF PARSING        QUERY PROCESSING
-          |                   |
-          v                   v
-      TEXT CHUNKING     QUERY EMBEDDING
-          |                   |
-          v                   v
-    EMBEDDING MODEL     SEMANTIC SEARCH
-          |                   |
-          v                   |
-       CHROMADB <-------------+
-          |
-          v
-   RETRIEVED CONTEXT
-          |
-          v
-     LOCAL LLM
-       OLLAMA
-          |
-          v
-   CONTEXTUAL RESPONSE
-          |
-          v
-   SOURCE REFERENCES
-          |
-          v
-       FRONTEND
+    B --> I[Chat API]
+    I --> J[RAG Service]
+    J --> K[Retrieval Service]
+    K --> H
+    K --> L[Retrieved Context]
+    L --> M[OpenAI API]
+    M --> N[Answer Generation]
+    N --> O[Citation Validation]
+    O --> B
 ```
 
-### 1. Document Ingestion Pipeline
+## RAG Workflow
 
-The document ingestion pipeline converts unstructured PDF content into searchable vector representations.
+### 1. Document Ingestion
 
-1. The user uploads a PDF document.
-2. PyMuPDF extracts text from individual pages.
-3. Extracted content is divided into smaller text chunks.
-4. Sentence Transformers generates embeddings for each chunk.
-5. Text, embeddings, and associated metadata are stored in ChromaDB.
+1. The user uploads a PDF through the frontend.
+2. FastAPI receives and validates the uploaded file.
+3. PyMuPDF extracts text and page information.
+4. The extracted content is divided into overlapping chunks.
+5. Sentence Transformers generates embeddings for each chunk.
+6. ChromaDB stores the embeddings, chunk content, and metadata.
 
-### 2. Retrieval and Generation Pipeline
+### 2. Question Answering
 
-The RAG pipeline retrieves relevant information and uses it to generate contextual answers.
+1. The user submits a natural-language question.
+2. The retrieval service generates an embedding for the query.
+3. Semantic search retrieves relevant document chunks from ChromaDB.
+4. Relevant context is assembled and passed to the LLM.
+5. The OpenAI API generates an answer grounded in the retrieved context.
+6. Citation validation ensures displayed citations correspond to retrieved document sources.
+7. The frontend displays the answer and supporting references.
 
-1. The user submits a natural language question.
-2. The question is converted into an embedding.
-3. ChromaDB performs semantic similarity search.
-4. Relevant document chunks are retrieved.
-5. Retrieved content is assembled into a contextual prompt.
-6. The prompt is submitted to a locally hosted LLM through Ollama.
-7. The LLM generates a response based on the retrieved information.
-8. The application returns the answer along with source references.
+### 3. Document Management
 
----
+The application supports document listing, duplicate detection, and document deletion. Deleting a document also removes its associated vector records.
 
-## 🧰 Technology Stack
+## Technology Stack
 
-| Category | Technology | Purpose |
-|---|---|---|
-| Frontend | Next.js | User interface |
-| Frontend Language | TypeScript | Type-safe development |
-| Backend | Python | AI application development |
-| Backend Framework | FastAPI | REST API development |
-| PDF Processing | PyMuPDF | PDF text extraction |
-| Embedding Model | Sentence Transformers | Text-to-vector conversion |
-| Vector Database | ChromaDB | Embedding storage and retrieval |
-| LLM Runtime | Ollama | Local LLM inference |
-| Version Control | Git & GitHub | Source code management |
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js, React, TypeScript |
+| Backend | Python, FastAPI |
+| PDF Processing | PyMuPDF |
+| Text Chunking | Custom word-based chunking |
+| Embedding Model | Sentence Transformers – `all-MiniLM-L6-v2` |
+| Embedding Dimensions | 384 |
+| Vector Database | ChromaDB |
+| Similarity Metric | Cosine |
+| LLM | OpenAI API |
+| Testing | Pytest, HTTPX |
+| CI/CD | GitHub Actions |
 
-### AI and Generative AI Concepts
-
-The application incorporates the following AI engineering concepts:
-
-- Large Language Models (LLMs)
-- Retrieval-Augmented Generation (RAG)
-- Text embeddings and vector representations
-- Semantic similarity and cosine similarity
-- Vector databases
-- Document chunking and metadata management
-- Prompt engineering
-- Context-aware generation
-- LLM inference
-- Hallucination mitigation
-- Retrieval evaluation
-- Source attribution
-
----
-
-## 📁 Project Structure
+## Project Structure
 
 ```text
-researchmate-ai/
+ResearchMate_AI/
+│
+├── .github/
+│   └── workflows/
+│       └── backend-ci.yml
 │
 ├── backend/
 │   ├── app/
 │   │   ├── api/
-│   │   │   ├── upload.py
-│   │   │   └── chat.py
+│   │   │   ├── chat.py
+│   │   │   └── documents.py
 │   │   │
 │   │   ├── services/
-│   │   │   ├── pdf_service.py
 │   │   │   ├── chunking_service.py
 │   │   │   ├── embedding_service.py
-│   │   │   ├── vector_service.py
-│   │   │   └── llm_service.py
+│   │   │   ├── ingestion_service.py
+│   │   │   ├── llm_service.py
+│   │   │   ├── pdf_service.py
+│   │   │   ├── rag_service.py
+│   │   │   ├── retrieval_service.py
+│   │   │   └── vector_service.py
 │   │   │
 │   │   ├── config.py
 │   │   └── main.py
 │   │
-│   ├── data/
-│   │   └── chroma_db/
+│   ├── tests/
+│   │   ├── test_chat_api.py
+│   │   ├── test_chunking.py
+│   │   ├── test_citations.py
+│   │   ├── test_citation_normalization.py
+│   │   ├── test_documents_api.py
+│   │   ├── test_ingestion.py
+│   │   ├── test_main.py
+│   │   ├── test_pdf_extraction.py
+│   │   ├── test_rag.py
+│   │   ├── test_retrieval.py
+│   │   ├── test_similarity.py
+│   │   ├── manual_embeddings_check.py
+│   │   └── manual_openai_check.py
 │   │
+│   ├── data/
 │   ├── .env.example
-│   └── requirements.txt
+│   ├── requirements.txt
+│   └── requirements-dev.txt
 │
 ├── frontend/
-│   ├── app/
-│   ├── components/
-│   ├── services/
+│   ├── src/
+│   │   ├── app/
+│   │   │   ├── globals.css
+│   │   │   ├── layout.tsx
+│   │   │   ├── page.module.css
+│   │   │   └── page.tsx
+│   │   │
+│   │   └── services/
+│   │       └── api.ts
+│   │
+│   ├── public/
+│   ├── .env.example
 │   └── package.json
 │
 ├── .gitignore
 └── README.md
 ```
 
----
-
-## ⚙️ Installation and Setup
+## Getting Started
 
 ### Prerequisites
 
-Ensure the following are installed:
-
-- Python 3.10 or later
+- Python 3.11+
 - Node.js and npm
-- Git
-- Ollama
+- An OpenAI API key
 
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/researchmate-ai.git
-
-cd researchmate-ai
+git clone <YOUR_GITHUB_REPOSITORY_URL>
+cd ResearchMate_AI
 ```
 
-### 2. Configure the Python Backend
+### 2. Backend Setup
 
 Navigate to the backend directory:
 
-```bash
+```powershell
 cd backend
 ```
 
-Create a virtual environment:
-
-```bash
-python -m venv venv
-```
-
-Activate it on Windows:
+Create and activate a virtual environment:
 
 ```powershell
-venv\Scripts\activate
+python -m venv venv
+.\venv\Scripts\Activate.ps1
 ```
 
-Install the required dependencies:
+Install dependencies:
 
-```bash
+```powershell
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 3. Configure Ollama
+### 3. Configure Backend Environment Variables
 
-Download and install Ollama:
-
-https://ollama.com/download
-
-Download a compatible language model:
-
-```bash
-ollama pull YOUR_MODEL_NAME
-```
-
-Run the model:
-
-```bash
-ollama run YOUR_MODEL_NAME
-```
-
-Ollama provides a local API endpoint:
-
-```text
-http://localhost:11434
-```
-
-### 4. Configure Environment Variables
-
-Create a `.env` file inside the backend directory using `.env.example` as a reference.
-
-Example configuration:
+Create a `.env` file inside the `backend` directory.
 
 ```env
-OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_MODEL=YOUR_MODEL_NAME
+OPENAI_API_KEY=your_openai_api_key
 ```
 
-The application uses local model inference and does not require a paid hosted LLM API.
+Keep your API key private. Never commit the actual `.env` file to GitHub.
 
-### 5. Start the Backend
+### 4. Start the Backend
 
-From the backend directory:
-
-```bash
+```powershell
 uvicorn app.main:app --reload
 ```
 
-Backend URL:
+The backend will be available at:
 
-```text
-http://127.0.0.1:8000
-```
+- API: `http://127.0.0.1:8000`
+- Interactive API documentation: `http://127.0.0.1:8000/docs`
+- Health check: `http://127.0.0.1:8000/health`
 
-Interactive API documentation:
+### 5. Frontend Setup
 
-```text
-http://127.0.0.1:8000/docs
-```
+Open a separate terminal and navigate to the frontend directory:
 
-### 6. Start the Frontend
-
-Navigate to the frontend directory:
-
-```bash
+```powershell
 cd frontend
 ```
 
 Install dependencies:
 
-```bash
+```powershell
 npm install
 ```
 
-Start the development server:
+Create a `.env.local` file:
 
-```bash
+```env
+NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
+```
+
+Start the frontend:
+
+```powershell
 npm run dev
 ```
 
-Frontend URL:
+Open `http://localhost:3000` in your browser.
 
-```text
-http://localhost:3000
+## API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/` | Backend welcome endpoint |
+| GET | `/health` | Backend health check |
+| GET | `/api/documents` | List uploaded documents |
+| POST | `/api/documents/upload` | Upload a PDF document |
+| DELETE | `/api/documents/{filename}` | Delete a document |
+| POST | `/api/chat` | Ask questions about uploaded documents |
+
+For request and response details, use the interactive FastAPI documentation at `/docs`.
+
+## Running Tests
+
+The project includes automated backend tests covering API endpoints, document ingestion, retrieval, RAG processing, and citation validation.
+
+Install development dependencies:
+
+```powershell
+pip install -r requirements-dev.txt
 ```
 
----
+Run the test suite:
 
-## 🧪 AI Evaluation and Performance
+```powershell
+python -m pytest -q
+```
 
-The application is designed to evaluate both retrieval quality and generated response quality.
+**Current test status: 52 passing tests.**
 
-The following evaluation metrics will be considered:
+## Design Considerations
 
-| Metric | Description |
-|---|---|
-| Precision@K | Measures the relevance of retrieved document chunks |
-| Recall@K | Measures how many relevant chunks are retrieved |
-| Faithfulness | Measures whether generated responses are supported by retrieved context |
-| Answer Relevance | Measures how well the response addresses the user's question |
-| Retrieval Latency | Measures the time required to retrieve relevant information |
-| Generation Latency | Measures the time required for LLM response generation |
-| Token Usage | Measures the number of tokens processed during generation |
+- **Local Embeddings:** Document embeddings are generated locally using Sentence Transformers.
+- **Persistent Vector Storage:** ChromaDB maintains document embeddings and metadata across application restarts.
+- **Context-grounded Responses:** The LLM receives retrieved document context rather than relying solely on its pretrained knowledge.
+- **Citation Validation:** Generated references are checked against retrieved source chunks.
+- **Document Isolation:** Retrieval can be restricted to a selected document.
+- **Separation of Concerns:** API routes, ingestion, retrieval, RAG orchestration, vector storage, and LLM interactions are separated into dedicated modules.
 
-The objective is to develop a reliable document-grounded AI assistant rather than simply generate fluent responses.
+## Future Enhancements
 
----
+Potential areas for further development:
 
-## 🔐 Security and Reliability Considerations
+- Streaming responses for real-time answer generation.
+- Conversation history and contextual follow-up questions.
+- Support for DOCX, TXT, and additional document formats.
+- Advanced hybrid retrieval combining semantic and keyword search.
+- Reranking for improved retrieval relevance.
+- User authentication and document-level access control.
+- Cloud deployment and scalable vector storage.
+- Evaluation framework for measuring retrieval quality and answer faithfulness.
 
-The application is designed with the following considerations:
+## Project Status
 
-- Validate uploaded document types and file sizes.
-- Protect sensitive application configuration.
-- Keep credentials outside source control.
-- Handle malformed documents and extraction failures.
-- Validate user inputs.
-- Handle LLM runtime failures gracefully.
-- Prevent unsupported responses when relevant context is unavailable.
-- Apply appropriate resource and query limits.
-
----
-
-## 🚀 Future Enhancements
-
-Potential extensions include:
-
-- OCR support for scanned PDF documents.
-- Support for DOCX and additional document formats.
-- Advanced chunking strategies.
-- Hybrid search combining keyword and semantic retrieval.
-- Cross-encoder reranking.
-- Conversation memory and contextual follow-up questions.
-- Streaming LLM responses.
-- Advanced RAG evaluation using RAGAS.
-- Multiple embedding model support.
-- LLM provider abstraction for switching between local and hosted models.
-- Document comparison and automated research reports.
-- Docker-based deployment.
+The core application is implemented, with PDF ingestion, semantic retrieval, RAG-based question answering, citation validation, document management, and automated backend testing.
 
 ---
 
-## 🎓 Learning Objectives
-
-ResearchMate AI is also a practical exploration of modern Generative AI engineering.
-
-The project focuses on developing an understanding of:
-
-1. LLM fundamentals and inference.
-2. Embedding models and vector representations.
-3. Vector database architecture.
-4. Retrieval-Augmented Generation.
-5. Semantic search and information retrieval.
-6. Prompt engineering and context management.
-7. Local LLM deployment and integration.
-8. AI application architecture.
-9. Retrieval and generation evaluation.
-10. Full-stack integration of AI-powered services.
-
----
-
-## 👩‍💻 Author
-
-**Aishwarya Bodhe**
-
-Software Engineer | Full-Stack Developer | AI & Generative AI Enthusiast
-
-Building practical AI-powered applications and exploring the engineering behind modern Generative AI systems.
-
----
-
-⭐ If you find this project interesting, consider giving the repository a star!
-
+**ResearchMate AI** — Making research documents easier to explore, understand, and query.

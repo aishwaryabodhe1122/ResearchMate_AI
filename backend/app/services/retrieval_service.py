@@ -10,24 +10,12 @@ from app.services.vector_service import (
 )
 
 
-
-from collections import defaultdict
-
-from app.services.embedding_service import generate_embeddings
-from app.services.llm_service import expand_query_for_document
-
-from app.services.vector_service import (
-    search_chunks,
-    get_document_sources,
-    get_document_chunks
-)
-
-
 def retrieve_chunks(
     query: str,
     top_k: int = 10,
     max_distance: float = 0.70,
-    per_document_limit: int = 3
+    per_document_limit: int = 3,
+    source: str | None = None
 ):
     if not query or not query.strip():
         raise ValueError("Query cannot be empty")
@@ -44,41 +32,58 @@ def retrieve_chunks(
         print("\nNo documents found in ChromaDB.")
         return []
 
+    if source:
+        if source not in sources:
+            raise ValueError(f"Document not found: {source}")
+
+        sources = [source]
+
     retrieved_by_id = {}
 
     print(f"\nOriginal question: {query}")
 
-    for source in sources:
+    for document_source in sources:
 
-        # 1. Read representative chunks from this PDF.
+        # 1. Get representative chunks from this document.
         document_chunks = get_document_chunks(
-            source=source,
+            source=document_source,
             limit=5
         )
 
-        # 2. Generate document-specific search queries.
+        # 2. Generate additional document-specific queries.
         expanded_queries = expand_query_for_document(
             question=query,
-            document_name=source,
+            document_name=document_source,
             document_chunks=document_chunks
         )
 
-        print(f"\nDocument: {source}")
-        print("Expanded queries:")
+        # 3. Always search the original question first.
+        # Expanded queries supplement the original query.
+        search_queries = [query] + expanded_queries
 
-        for expanded_query in expanded_queries:
-            print(f"- {expanded_query}")
+        # Remove duplicate queries while preserving order.
+        search_queries = list(dict.fromkeys(
+            item.strip()
+            for item in search_queries
+            if item and item.strip()
+        ))
 
-            # 3. Embed the expanded query.
+        print(f"\nDocument: {document_source}")
+        print("Search queries:")
+
+        for search_query in search_queries:
+            print(f"- {search_query}")
+
+            # 4. Generate query embedding.
             query_embedding = generate_embeddings(
-                [expanded_query]
+                [search_query]
             )[0]
 
-            # 4. Search only the current document.
+            # 5. Search only the current document.
             results = search_chunks(
                 query_embedding=query_embedding,
-                top_k=per_document_limit,
-                source=source
+                top_k=max(per_document_limit, 5),
+                source=document_source
             )
 
             documents = results["documents"][0]
@@ -112,7 +117,7 @@ def retrieve_chunks(
                     "distance": distance
                 }
 
-                # 5. Deduplicate chunks found by multiple queries.
+                # 6. Keep the best distance for each unique chunk.
                 existing = retrieved_by_id.get(chunk_id)
 
                 if (
@@ -121,7 +126,7 @@ def retrieve_chunks(
                 ):
                     retrieved_by_id[chunk_id] = chunk
 
-    # 6. Group retrieved chunks by document.
+    # 7. Group chunks by document.
     chunks_by_source = defaultdict(list)
 
     for chunk in retrieved_by_id.values():
@@ -129,10 +134,10 @@ def retrieve_chunks(
 
     print("\nRelevant chunks by document:")
 
-    for source, chunks in chunks_by_source.items():
-        print(f"{source}: {len(chunks)} chunks")
+    for document_source, chunks in chunks_by_source.items():
+        print(f"{document_source}: {len(chunks)} chunks")
 
-    # 7. Rank within each document.
+    # 8. Apply per-document limits.
     selected_chunks = []
 
     for source_chunks in chunks_by_source.values():
@@ -144,7 +149,7 @@ def retrieve_chunks(
             source_chunks[:per_document_limit]
         )
 
-    # 8. Rank all selected chunks.
+    # 9. Rank globally and apply final limit.
     selected_chunks.sort(
         key=lambda chunk: chunk["distance"]
     )

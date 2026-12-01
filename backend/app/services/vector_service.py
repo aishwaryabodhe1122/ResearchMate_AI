@@ -17,7 +17,8 @@ collection = client.get_or_create_collection(
 def store_chunks(
     chunks: list[dict],
     embeddings: list[list[float]],
-    source: str
+    source: str,
+    file_hash: str
 ):
     documents = []
     metadatas = []
@@ -29,7 +30,8 @@ def store_chunks(
         metadatas.append({
             "source": source,
             "page": chunk["page"],
-            "chunk_index": chunk["chunk_index"]
+            "chunk_index": chunk["chunk_index"],
+            "file_hash": file_hash
         })
 
         ids.append(
@@ -138,6 +140,49 @@ def get_document_stats() -> list[dict]:
         })
 
     return sorted(documents, key=lambda document: document["filename"])
+
+
+def find_document_by_hash(file_hash: str) -> str | None:
+    """
+    Find an existing document using its SHA-256 fingerprint.
+
+    Returns the existing filename if found, otherwise None.
+    """
+
+    results = collection.get(
+        where={"file_hash": file_hash},
+        include=["metadatas"],
+        limit=1
+    )
+
+    metadatas = results.get("metadatas") or []
+
+    if not metadatas:
+        return None
+
+    return metadatas[0].get("source")
+
+
+def delete_document_chunks(source: str) -> int:
+    """
+    Delete all vector records belonging to a document.
+
+    Returns the number of chunks deleted.
+    """
+
+    results = collection.get(
+        where={"source": source},
+        include=["metadatas"]
+    )
+
+    chunk_ids = results.get("ids") or []
+
+    if not chunk_ids:
+        return 0
+
+    collection.delete(ids=chunk_ids)
+
+    return len(chunk_ids)
 
 # Method  ->	Purpose
 # PersistentClient() -> Stores database data on disk

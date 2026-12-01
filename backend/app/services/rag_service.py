@@ -12,6 +12,61 @@ from app.services.retrieval_service import (
 from app.services.llm_service import generate_answer
 
 
+def normalize_model_citations(
+    answer: str,
+    chunks: list[dict]
+) -> str:
+    """
+    Convert LLM-generated filename/page references into
+    verified citation IDs.
+
+    Unverified filename/page references are removed.
+    """
+
+    def clean_filename(filename: str) -> str:
+        return re.sub(
+            r"^[a-f0-9]{32}_",
+            "",
+            filename,
+            flags=re.IGNORECASE
+        ).casefold()
+
+    def replace_raw_citation(match):
+        filename = match.group(1).strip()
+        page = int(match.group(2))
+
+        normalized_filename = clean_filename(filename)
+
+        for chunk in chunks:
+            if (
+                clean_filename(chunk["source"]) == normalized_filename
+                and chunk["page"] == page
+            ):
+                return f"[{chunk['citation_id']}]"
+
+        # Do not allow unverified citations into the final answer.
+        return ""
+
+    citation_pattern = (
+        r"\(([^()\n]*?\.pdf)\s*,\s*"
+        r"p(?:age)?\.?\s*(\d+)\s*\)"
+    )
+
+    normalized_answer = re.sub(
+        citation_pattern,
+        replace_raw_citation,
+        answer,
+        flags=re.IGNORECASE
+    )
+    normalized_answer = re.sub(
+        r"[ \t]+([.,;:!?])",
+        r"\1",
+        normalized_answer
+    )
+
+    return normalized_answer
+
+
 def validate_citations(
     answer: str,
     chunks: list[dict]
@@ -50,8 +105,15 @@ def validate_citations(
             seen_sources.add(citation_id)
 
         # Generate citation using verified metadata.
+        display_filename = re.sub(
+            r"^[a-f0-9]{32}_",
+            "",
+            chunk["source"],
+            flags=re.IGNORECASE
+        )
+
         return (
-            f"({chunk['source']}, "
+            f"({display_filename}, "
             f"p. {chunk['page']})"
         )
 
@@ -60,34 +122,41 @@ def validate_citations(
         replace_citation,
         answer
     )
+    formatted_answer = re.sub(
+        r"[ \t]+([.,;:!?])",
+        r"\1",
+        formatted_answer
+    )
 
     return formatted_answer, cited_sources
 
 
-def answer_question(question: str):
-
-    # 1. Retrieve relevant chunks.
+def answer_question(question: str, filename: str | None = None):
     chunks = retrieve_chunks(
         query=question,
         top_k=10,
         max_distance=0.70,
-        per_document_limit=3
+        per_document_limit=3,
+        source=filename
     )
 
-    # 2. Assign citation IDs.
     for index, chunk in enumerate(chunks, start=1):
         chunk["citation_id"] = f"S{index}"
 
-    # 3. Build context.
     context = build_context(chunks)
 
-    # 4. Generate answer.
     answer = generate_answer(
         question=question,
         context=context
     )
 
-    # 5. Validate citations.
+    # Normalize model-generated filename/page citations.
+    answer = normalize_model_citations(
+        answer=answer,
+        chunks=chunks
+    )
+
+    # Validate citation IDs and format verified references.
     answer, sources = validate_citations(
         answer=answer,
         chunks=chunks
