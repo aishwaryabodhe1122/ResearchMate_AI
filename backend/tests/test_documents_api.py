@@ -280,3 +280,28 @@ def test_delete_document_runtime_error(mock_delete):
 
     assert response.status_code == 500
     assert response.json()["detail"] == "Vector database deletion failed"
+
+@patch("app.api.documents.ingest_pdf")
+def test_upload_rejects_file_larger_than_20_mb(
+    mock_ingest,
+    temporary_data_dir
+):
+    oversized_content = b"%PDF-" + b"A" * (20 * 1024 * 1024)
+
+    response = client.post(
+        "/api/documents/upload",
+        files={
+            "file": (
+                "large.pdf",
+                oversized_content,
+                "application/pdf"
+            )
+        }
+    )
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == (
+        "PDF file size cannot exceed 20 MB"
+    )
+
+    mock_ingest.assert_not_called()  

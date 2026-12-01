@@ -15,7 +15,7 @@ from app.services.vector_service import get_document_stats
 router = APIRouter()
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
-
+MAX_UPLOAD_SIZE = 20 * 1024 * 1024  # 20 MB
 
 
 @router.post("/documents/upload")
@@ -32,6 +32,17 @@ def upload_document(file: UploadFile = File(...)):
 
     if file_header != b"%PDF-":
         raise HTTPException(status_code=400, detail="Invalid PDF file")
+
+        # Check uploaded file size.
+    file.file.seek(0, 2)
+    file_size = file.file.tell()
+    file.file.seek(0)
+
+    if file_size > MAX_UPLOAD_SIZE:
+        raise HTTPException(
+            status_code=413,
+            detail="PDF file size cannot exceed 20 MB"
+        )
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
